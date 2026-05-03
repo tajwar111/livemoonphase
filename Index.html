@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Luna — Live Moon Phase</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Cinzel:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink: #05050f; --deep: #0b0b1a; --paper: #f0eadc;
+      --silver: #b8b4ac; --gold: #c9a84c; --border: rgba(200,196,188,.12);
+    }
+    body {
+      background: var(--ink); color: var(--paper);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      min-height: 100vh; overflow-x: hidden;
+    }
+    #stars {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse at 55% 35%, #0f0f26 0%, #03030c 75%);
+    }
+    .star {
+      position: absolute; border-radius: 50%; background: #fff;
+      animation: tw var(--d) ease-in-out infinite alternate;
+      animation-delay: var(--dl);
+    }
+    @keyframes tw {
+      from { opacity: var(--a1); transform: scale(1); }
+      to   { opacity: var(--a2); transform: scale(1.5); }
+    }
+    .shoot {
+      position: absolute; width: 100px; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent);
+      animation: shoot var(--sd) ease-in infinite; animation-delay: var(--sdl); opacity: 0;
+    }
+    @keyframes shoot {
+      0%  { transform: translateX(-100px) translateY(0) rotate(-25deg); opacity:0; }
+      4%  { opacity:1; }
+      18% { transform: translateX(700px) translateY(200px) rotate(-25deg); opacity:0; }
+      100%{ opacity:0; }
+    }
+    .page {
+      position: relative; z-index: 2;
+      max-width: 860px; margin: 0 auto;
+      padding: 2rem 1.4rem 4rem;
+      display: flex; flex-direction: column; align-items: center; gap: 2.2rem;
+    }
+    header { text-align: center; animation: fadeUp .8s ease both; }
+    header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(2.4rem, 7vw, 4.8rem);
+      font-weight: 700; letter-spacing: .35em; color: var(--paper);
+      text-shadow: 0 0 60px rgba(201,168,76,.4), 0 0 120px rgba(201,168,76,.15);
+    }
+    .sub { font-style: italic; font-size: 1rem; color: var(--silver); letter-spacing: .1em; margin-top: .3rem; }
+    .date-live {
+      display: inline-block; margin-top: .7rem;
+      font-size: .82rem; color: rgba(200,196,188,.5); letter-spacing: .1em;
+      border: 1px solid var(--border); padding: .25rem .9rem; border-radius: 2rem;
+    }
+    .loc-bar {
+      display: flex; align-items: center; gap: .5rem;
+      font-size: .78rem; color: var(--silver);
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+      border-radius: 2rem; padding: .32rem 1rem; cursor: pointer;
+      transition: border-color .3s, background .3s;
+      animation: fadeUp .8s .07s ease both;
+    }
+    .loc-bar:hover { border-color: rgba(201,168,76,.35); background: rgba(201,168,76,.04); }
+    .main-row {
+      display: flex; gap: 2.8rem; align-items: center;
+      width: 100%; flex-wrap: wrap; justify-content: center;
+      animation: fadeUp .9s .1s ease both;
+    }
+    .moon-wrap {
+      position: relative; flex-shrink: 0;
+      width: clamp(200px, 38vw, 300px); height: clamp(200px, 38vw, 300px);
+    }
+    .moon-halo {
+      position: absolute; inset: -36px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(201,168,76,.1) 0%, rgba(240,220,160,.04) 40%, transparent 70%);
+      animation: halo 5s ease-in-out infinite alternate;
+    }
+    @keyframes halo { from{transform:scale(.95);opacity:.6;} to{transform:scale(1.08);opacity:1;} }
+    #moonCanvas {
+      width: 100%; height: 100%; display: block; border-radius: 50%;
+      filter: drop-shadow(0 0 22px rgba(200,196,188,.22)) drop-shadow(0 0 60px rgba(201,168,76,.1));
+    }
+    .phase-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: .9rem; }
+    .phase-badge { display: flex; align-items: center; gap: .75rem; }
+    .phase-emoji-big { font-size: 2.7rem; line-height: 1; }
+    .phase-name-big {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(1.35rem, 3.5vw, 2.1rem);
+      color: var(--gold); letter-spacing: .07em; line-height: 1.1;
+    }
+    .illum-row { display: flex; flex-direction: column; gap: .3rem; }
+    .illum-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .lbl { font-size: .72rem; text-transform: uppercase; letter-spacing: .13em; color: var(--silver); }
+    .val { font-size: 1.05rem; color: var(--paper); }
+    .bar { height: 3px; background: rgba(255,255,255,.08); border-radius: 4px; }
+    .bar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--gold), var(--paper)); transition: width 1.2s cubic-bezier(.4,0,.2,1); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem 1.2rem; }
+    .stat { display: flex; flex-direction: column; }
+    .stat .lbl { margin-bottom: .1rem; }
+
+    /* Rise/Set */
+    .rise-set {
+      width: 100%; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem; animation: fadeUp .9s .18s ease both;
+    }
+    .rs-card {
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 1.1rem 1.3rem;
+      display: flex; align-items: center; gap: 1rem;
+    }
+    .rs-icon { font-size: 1.8rem; flex-shrink: 0; }
+    .rs-body { display: flex; flex-direction: column; }
+    .rs-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .13em; color: var(--silver); }
+    .rs-time  { font-size: 1.35rem; color: var(--paper); letter-spacing: .04em; margin-top: .1rem; }
+    .rs-note  { font-size: .73rem; color: var(--silver); font-style: italic; margin-top: .1rem; }
+
+    /* Arc */
+    .arc-wrap {
+      width: 100%; background: rgba(255,255,255,.025); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 1.2rem 1.4rem 1rem;
+      animation: fadeUp .9s .24s ease both;
+    }
+    .arc-title { font-size: .72rem; text-transform: uppercase; letter-spacing: .13em; color: var(--silver); margin-bottom: .8rem; }
+    #arcCanvas { width: 100%; display: block; }
+
+    /* Next phases */
+    .next-wrap { width: 100%; animation: fadeUp .9s .3s ease both; }
+    .section-title {
+      font-family: 'Cinzel', serif; font-size: .78rem; letter-spacing: .2em;
+      text-transform: uppercase; color: var(--gold); margin-bottom: 1rem;
+      display: flex; align-items: center; gap: .7rem;
+    }
+    .section-title::before, .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+    .next-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: .9rem; }
+    .next-card {
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+      border-radius: .9rem; padding: 1rem .9rem; text-align: center;
+      transition: border-color .3s, background .3s; cursor: default;
+    }
+    .next-card:hover { border-color: rgba(201,168,76,.3); background: rgba(201,168,76,.04); }
+    .nc-emoji { font-size: 1.7rem; margin-bottom: .3rem; }
+    .nc-name  { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--silver); }
+    .nc-date  { font-size: .95rem; color: var(--paper); margin-top: .2rem; }
+    .nc-days  { font-size: .72rem; color: var(--silver); font-style: italic; margin-top: .15rem; }
+
+    /* Fact */
+    .fact-card {
+      width: 100%; border-left: 2px solid var(--gold); padding: .85rem 1.2rem;
+      background: rgba(201,168,76,.04); border-radius: 0 .6rem .6rem 0;
+      font-style: italic; font-size: .95rem; color: var(--silver); line-height: 1.65;
+      animation: fadeUp .9s .36s ease both;
+    }
+    .fact-card strong { color: var(--paper); font-style: normal; font-weight: 400; }
+
+    footer {
+      text-align: center; font-size: .73rem; color: rgba(200,196,188,.3);
+      letter-spacing: .08em; font-style: italic;
+      animation: fadeUp .9s .42s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(18px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    @media(max-width:520px){ .main-row{gap:1.6rem;} .moon-wrap{width:210px;height:210px;} }
+  </style>
+</head>
+<body>
+<div id="stars"></div>
+
+<div class="page">
+
+  <header>
+    <h1>LUNA</h1>
+    <p class="sub">Live Moon Phase Tracker</p>
+    <div class="date-live" id="dateLive">—</div>
+  </header>
+
+  <div class="loc-bar" id="locBar" onclick="requestLocation()">
+    <span>📍</span><span id="locText">Click to use your location for rise &amp; set times</span>
+  </div>
+
+  <div class="main-row">
+    <div class="moon-wrap">
+      <div class="moon-halo"></div>
+      <canvas id="moonCanvas" width="500" height="500"></canvas>
+    </div>
+    <div class="phase-info">
+      <div class="phase-badge">
+        <span class="phase-emoji-big" id="phaseEmoji">🌕</span>
+        <span class="phase-name-big" id="phaseName">—</span>
+      </div>
+      <div class="illum-row">
+        <div class="illum-top">
+          <span class="lbl">Illumination</span>
+          <span class="val" id="illumVal">—</span>
+        </div>
+        <div class="bar"><div class="bar-fill" id="illumFill" style="width:0%"></div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="lbl">Moon Age</span><span class="val" id="moonAge">—</span></div>
+        <div class="stat"><span class="lbl">Cycle Day</span><span class="val" id="cycleDay">—</span></div>
+        <div class="stat"><span class="lbl">Zodiac</span><span class="val" id="zodiac">—</span></div>
+        <div class="stat"><span class="lbl">Distance</span><span class="val" id="distance">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rise-set">
+    <div class="rs-card"><div class="rs-icon">🌅</div>
+      <div class="rs-body">
+        <span class="rs-label">Moonrise</span>
+        <span class="rs-time" id="riseTime">—</span>
+        <span class="rs-note" id="riseNote">Enable location above</span>
+      </div>
+    </div>
+    <div class="rs-card"><div class="rs-icon">🌙</div>
+      <div class="rs-body">
+        <span class="rs-label">Moon Transit</span>
+        <span class="rs-time" id="transitTime">—</span>
+        <span class="rs-note" id="transitNote">Highest point in sky</span>
+      </div>
+    </div>
+    <div class="rs-card"><div class="rs-icon">🌇</div>
+      <div class="rs-body">
+        <span class="rs-label">Moonset</span>
+        <span class="rs-time" id="setTime">—</span>
+        <span class="rs-note" id="setNote">Enable location above</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="arc-wrap">
+    <div class="arc-title">Today's Lunar Arc — Position in Sky</div>
+    <canvas id="arcCanvas" height="90"></canvas>
+  </div>
+
+  <div class="next-wrap">
+    <div class="section-title">Upcoming Phases</div>
+    <div class="next-grid" id="nextGrid"></div>
+  </div>
+
+  <div class="fact-card" id="factCard">Loading lunar wisdom…</div>
+
+  <footer>Astronomical calculations based on Jean Meeus algorithms &nbsp;·&nbsp; Updates every minute &nbsp;·&nbsp; No data collected</footer>
+</div>
+
+<script>
+/* ── Starfield ──────────────────────────────────── */
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<230;i++){
+    const s=document.createElement('div'); s.className='star';
+    const sz=Math.random()*2.2+.3;
+    Object.assign(s.style,{
+      left:Math.random()*100+'%', top:Math.random()*100+'%',
+      width:sz+'px', height:sz+'px',
+      '--d':(Math.random()*4+1.5).toFixed(1)+'s',
+      '--dl':(Math.random()*6).toFixed(2)+'s',
+      '--a1':(Math.random()*.2+.05).toFixed(2),
+      '--a2':(Math.random()*.65+.2).toFixed(2),
+    });
+    c.appendChild(s);
+  }
+  for(let i=0;i<3;i++){
+    const s=document.createElement('div'); s.className='shoot';
+    s.style.top=Math.random()*45+'%';
+    s.style.left=Math.random()*55+'%';
+    s.style['--sd']=(5+Math.random()*5).toFixed(1)+'s';
+    s.style['--sdl']=(i*2.5+Math.random()*3).toFixed(1)+'s';
+    c.appendChild(s);
+  }
+})();
+
+/* ── Astronomy ──────────────────────────────────── */
+const SYN=29.53058868, KNOWN_NM=2451545.26;
+function r(d){return d*Math.PI/180;}
+function s(d){return Math.sin(r(d));}
+function c2(d){return Math.cos(r(d));}
+function norm(d){return((d%360)+360)%360;}
+
+function dateToJD(dt){
+  let Y=dt.getUTCFullYear(),Mo=dt.getUTCMonth()+1,D=dt.getUTCDate();
+  const h=dt.getUTCHours(),m=dt.getUTCMinutes(),sec=dt.getUTCSeconds();
+  const df=(h+m/60+sec/3600)/24;
+  if(Mo<=2){Y--;Mo+=12;}
+  const A=Math.floor(Y/100),B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(Y+4716))+Math.floor(30.6001*(Mo+1))+D+df+B-1524.5;
+}
+
+function getMoonData(dt){
+  const JD=dateToJD(dt), T=(JD-2451545.0)/36525;
+  const D =norm(297.8501921+445267.1114034*T-0.0018819*T*T+T*T*T/545868);
+  const M =norm(357.5291092+35999.0502909*T-0.0001536*T*T);
+  const Mm=norm(134.9633964+477198.8675055*T+0.0087414*T*T+T*T*T/69699);
+  const F =norm(93.2720950+483202.0175233*T-0.0036539*T*T);
+  const L0=norm(218.3164477+481267.88123421*T-0.0015786*T*T);
+
+  let lon=L0+6.289*s(Mm)-1.274*s(2*D-Mm)+0.658*s(2*D)-0.186*s(M)
+         -0.059*s(2*D-2*Mm)-0.057*s(2*D-M-Mm)+0.053*s(2*D+Mm)
+         +0.046*s(2*D-M)+0.041*s(Mm-M)-0.035*s(D)-0.031*s(Mm+M);
+  lon=norm(lon);
+
+  const dist=Math.round(385001-20905*c2(Mm)-3699*c2(2*D-Mm)-2956*c2(2*D)
+             -570*c2(2*Mm)+246*c2(2*Mm-2*D)-205*c2(M-2*D)-170*c2(2*D+Mm));
+
+  let pa=180-D-6.289*s(Mm)+2.100*s(M)-1.274*s(r(2*D)-r(Mm))
+         -0.658*s(r(2*D))-0.214*s(r(2*Mm))-0.110*s(r(D));
+  const illum=(1+Math.cos(r(pa)))/2;
+  const age=((JD-KNOWN_NM)%SYN+SYN)%SYN;
+
+  const zSigns=['♈ Aries','♉ Taurus','♊ Gemini','♋ Cancer','♌ Leo','♍ Virgo',
+                '♎ Libra','♏ Scorpio','♐ Sagittarius','♑ Capricorn','♒ Aquarius','♓ Pisces'];
+  return {illum, age, dist, zodiac:zSigns[Math.floor(lon/30)], JD};
+}
+
+function getPhaseName(age){
+  const s2=age/SYN;
+  if(s2<0.0169||s2>=0.9831)return{name:'New Moon',emoji:'🌑'};
+  if(s2<0.0669)return{name:'Waxing Crescent',emoji:'🌒'};
+  if(s2<0.1331)return{name:'First Quarter',emoji:'🌓'};
+  if(s2<0.3669)return{name:'Waxing Gibbous',emoji:'🌔'};
+  if(s2<0.3831)return{name:'Full Moon',emoji:'🌕'};
+  if(s2<0.6169)return{name:'Waning Gibbous',emoji:'🌖'};
+  if(s2<0.6331)return{name:'Last Quarter',emoji:'🌗'};
+  return{name:'Waning Crescent',emoji:'🌘'};
+}
+
+function getNextPhases(age){
+  return [{frac:0,name:'New Moon',emoji:'🌑'},{frac:.25,name:'First Quarter',emoji:'🌓'},
+          {frac:.5,name:'Full Moon',emoji:'🌕'},{frac:.75,name:'Last Quarter',emoji:'🌗'}]
+    .map(p=>{
+      let da=((p.frac*SYN-age)+SYN)%SYN;
+      if(da<.5)da+=SYN;
+      return{...p,daysAway:da,date:new Date(Date.now()+da*86400000)};
+    }).sort((a,b)=>a.daysAway-b.daysAway);
+}
+
+/* ── Moonrise/Set ───────────────────────────────── */
+function moonAltitude(jd,lat,lon){
+  const T=(jd-2451545.0)/36525;
+  const D=norm(297.8501921+445267.1114034*T);
+  const Mmoon=norm(134.9633964+477198.8675055*T);
+  const Msun=norm(357.5291092+35999.0502909*T);
+  const F=norm(93.2720950+483202.0175233*T);
+  const L0=norm(218.3164477+481267.88123421*T);
+
+  let lonE=L0+6.289*s(Mmoon)-1.274*s(2*D-Mmoon)+0.658*s(2*D)-0.186*s(Msun);
+  let latE=5.128*s(F)+0.2806*s(Mmoon+F)-0.2779*s(Mmoon-F)-0.1732*s(2*D-F);
+  lonE=norm(lonE);
+
+  const eps=23.439-0.013*T;
+  const lonR=r(lonE), latR=r(latE), epsR=r(eps);
+  const ra=Math.atan2(Math.sin(lonR)*Math.cos(epsR)-Math.tan(latR)*Math.sin(epsR), Math.cos(lonR));
+  const dec=Math.asin(Math.sin(latR)*Math.cos(epsR)+Math.cos(latR)*Math.sin(epsR)*Math.sin(lonR));
+
+  let GMST=norm(280.46061837+360.98564736629*(jd-2451545.0));
+  const LST=norm(GMST+lon);
+  const HA=r(LST)-ra;
+  return Math.asin(Math.sin(r(lat))*Math.sin(dec)+Math.cos(r(lat))*Math.cos(dec)*Math.cos(HA))*180/Math.PI;
+}
+
+function moonRiseSet(dt,lat,lon){
+  const jd0=Math.floor(dateToJD(dt))+.5;
+  let prevAlt=null, rise=null, transit=null, set=null, maxAlt=-90, maxJD=null;
+  for(let h=0;h<=48;h+=5/60){
+    const jd=jd0-.5+h/24;
+    const alt=moonAltitude(jd,lat,lon);
+    if(prevAlt!==null){
+      if(prevAlt<0&&alt>=0&&!rise) rise=jd-(5/60/24)*(alt/(alt-prevAlt));
+      if(prevAlt>=0&&alt<0&&!set)  set =jd-(5/60/24)*(alt/(alt-prevAlt));
+    }
+    if(alt>maxAlt){maxAlt=alt;maxJD=jd;}
+    prevAlt=alt;
+  }
+  return{rise,transit:maxJD,set,transitAlt:maxAlt};
+}
+
+function jdToTimeStr(jd,tzMin){
+  const ms=(jd-2440587.5)*86400000+tzMin*60000;
+  const d=new Date(ms);
+  const h=d.getUTCHours(), m=d.getUTCMinutes();
+  const ap=h>=12?'PM':'AM';
+  return `${h%12||12}:${m.toString().padStart(2,'0')} ${ap}`;
+}
+
+/* ── Moon Canvas ────────────────────────────────── */
+function drawMoon(canvas,illum,age){
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,cx=W/2,cy=H/2,rv=W/2-12;
+  ctx.clearRect(0,0,W,H);
+  const wax=age<SYN/2;
+
+  const mg=ctx.createRadialGradient(cx-rv*.25,cy-rv*.25,rv*.05,cx,cy,rv);
+  mg.addColorStop(0,'#f8f2e0'); mg.addColorStop(.5,'#e0d8c0'); mg.addColorStop(1,'#a8a090');
+
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,rv,0,Math.PI*2); ctx.clip();
+  ctx.beginPath(); ctx.arc(cx,cy,rv,0,Math.PI*2); ctx.fillStyle=mg; ctx.fill();
+
+  const craters=[{x:.28,y:.32,rx:.085,ry:.07},{x:.62,y:.52,rx:.065,ry:.055},
+    {x:.42,y:.68,rx:.055,ry:.045},{x:.7,y:.28,rx:.045,ry:.042},
+    {x:.22,y:.60,rx:.035,ry:.032},{x:.57,y:.22,rx:.075,ry:.065},
+    {x:.48,y:.44,rx:.028,ry:.025},{x:.35,y:.50,rx:.022,ry:.02}];
+  craters.forEach(cr=>{
+    const ex=cx+(cr.x-.5)*2*rv, ey=cy+(cr.y-.5)*2*rv;
+    const g=ctx.createRadialGradient(ex-cr.rx*rv*.4,ey-cr.ry*rv*.4,0,ex,ey,cr.rx*rv);
+    g.addColorStop(0,'rgba(100,92,80,.32)'); g.addColorStop(.65,'rgba(150,142,130,.14)'); g.addColorStop(1,'transparent');
+    ctx.beginPath(); ctx.ellipse(ex,ey,cr.rx*rv,cr.ry*rv,0,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+  });
+
+  const ew=rv*Math.abs(1-2*illum);
+  const tCx=wax? cx-rv*(1-2*illum) : cx+rv*(1-2*illum);
+  ctx.beginPath();
+  if(wax){
+    if(illum<=.5){ ctx.arc(cx,cy,rv,Math.PI/2,3*Math.PI/2); ctx.ellipse(tCx,cy,ew||.5,rv,0,3*Math.PI/2,Math.PI/2,false); }
+    else          { ctx.ellipse(tCx,cy,ew||.5,rv,0,Math.PI/2,3*Math.PI/2,false); ctx.arc(cx,cy,rv,3*Math.PI/2,Math.PI/2); }
+  } else {
+    if(illum<=.5){ ctx.arc(cx,cy,rv,-Math.PI/2,Math.PI/2); ctx.ellipse(tCx,cy,ew||.5,rv,0,Math.PI/2,-Math.PI/2,false); }
+    else          { ctx.ellipse(tCx,cy,ew||.5,rv,0,-Math.PI/2,Math.PI/2,false); ctx.arc(cx,cy,rv,Math.PI/2,-Math.PI/2,true); }
+  }
+  ctx.closePath(); ctx.fillStyle='rgba(4,4,14,.94)'; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(cx,cy,rv,0,Math.PI*2);
+  ctx.strokeStyle='rgba(220,210,185,.15)'; ctx.lineWidth=1.5; ctx.stroke();
+}
+
+/* ── Arc Canvas ─────────────────────────────────── */
+function drawArc(canvas,riseJD,transitJD,setJD,nowJD){
+  const W=canvas.offsetWidth||canvas.parentElement.offsetWidth||600;
+  canvas.width=W; const H=90; canvas.height=H;
+  const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,W,H);
+  const pad=38, aw=W-pad*2, gy=H-20;
+
+  ctx.strokeStyle='rgba(200,196,188,.14)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(pad,gy); ctx.lineTo(W-pad,gy); ctx.stroke();
+  ctx.fillStyle='rgba(200,196,188,.3)'; ctx.font='10px Cormorant Garamond,serif';
+  ctx.fillText('E',4,gy+4); ctx.fillText('W',W-14,gy+4);
+
+  if(!riseJD||!setJD){
+    ctx.fillStyle='rgba(200,196,188,.28)'; ctx.font='italic 11px Cormorant Garamond,serif';
+    ctx.fillText('Enable location for arc visualization',W/2-105,H/2+4); return;
+  }
+
+  const span=setJD-riseJD, arcH=H-28;
+  const xJ=jd=>pad+((jd-riseJD)/span)*aw;
+  const yJ=jd=>(gy)-arcH*Math.sin(((jd-riseJD)/span)*Math.PI);
+
+  const gr=ctx.createLinearGradient(pad,0,W-pad,0);
+  gr.addColorStop(0,'rgba(201,168,76,.1)'); gr.addColorStop(.5,'rgba(201,168,76,.6)'); gr.addColorStop(1,'rgba(201,168,76,.1)');
+  ctx.beginPath();
+  for(let i=0;i<=100;i++){ const jd=riseJD+(i/100)*span; i===0?ctx.moveTo(xJ(jd),yJ(jd)):ctx.lineTo(xJ(jd),yJ(jd)); }
+  ctx.strokeStyle=gr; ctx.lineWidth=2; ctx.stroke();
+
+  if(nowJD>=riseJD&&nowJD<=setJD){
+    const nx=xJ(nowJD), ny=yJ(nowJD);
+    ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(nx,ny+5); ctx.lineTo(nx,gy);
+    ctx.strokeStyle='rgba(201,168,76,.22)'; ctx.lineWidth=1; ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(nx,ny,5,0,Math.PI*2);
+    ctx.fillStyle='#c9a84c'; ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.font='13px serif'; ctx.fillText('🌙',nx-7,ny-9);
+  }
+
+  [{jd:riseJD},{jd:setJD}].forEach(p=>{
+    ctx.beginPath(); ctx.arc(xJ(p.jd),gy,3.5,0,Math.PI*2);
+    ctx.fillStyle='rgba(201,168,76,.55)'; ctx.fill();
+  });
+}
+
+/* ── Facts ──────────────────────────────────────── */
+const FACTS={
+  'New Moon':'During a <strong>New Moon</strong>, the Moon sits between Earth and the Sun — the illuminated side faces away from us, making it nearly invisible.',
+  'Waxing Crescent':'A <strong>Waxing Crescent</strong> follows the New Moon. Look for Earthshine — reflected sunlight from Earth softly illuminating the dark portion.',
+  'First Quarter':'At the <strong>First Quarter</strong>, the Moon has completed one quarter of its orbit. The word "quarter" refers to the orbit, not the visible half.',
+  'Waxing Gibbous':'<strong>Waxing Gibbous</strong> means "growing hump." The Moon is more than half lit and brightening each night toward Full.',
+  'Full Moon':'A <strong>Full Moon</strong> rises near sunset and sets near sunrise. On average there are 12.37 full moons per year — about once every 29.5 days.',
+  'Waning Gibbous':'After Full Moon the <strong>Waning Gibbous</strong> rises after sunset and lingers well into the morning — great for late-night stargazers.',
+  'Last Quarter':'The <strong>Last Quarter</strong> Moon rises around midnight and hangs high at dawn — a reward for early risers.',
+  'Waning Crescent':'The <strong>Waning Crescent</strong> is the Moon\'s quiet farewell before the next New Moon — visible only in the pre-dawn eastern sky.'
+};
+
+/* ── Location ───────────────────────────────────── */
+let uLat=null, uLon=null;
+function requestLocation(){
+  if(!navigator.geolocation){document.getElementById('locText').textContent='Geolocation not supported';return;}
+  document.getElementById('locText').textContent='Locating…';
+  navigator.geolocation.getCurrentPosition(
+    pos=>{uLat=pos.coords.latitude; uLon=pos.coords.longitude;
+          document.getElementById('locText').textContent=`${uLat.toFixed(2)}°, ${uLon.toFixed(2)}° ✓`;
+          update();},
+    ()=>{uLat=40.7128; uLon=-74.006;
+         document.getElementById('locText').textContent='Location unavailable — showing demo (New York)';
+         update();}
+  );
+}
+
+/* ── Update ─────────────────────────────────────── */
+function update(){
+  const now=new Date();
+  const {illum,age,dist,zodiac,JD}=getMoonData(now);
+  const phase=getPhaseName(age);
+  const next=getNextPhases(age);
+
+  document.getElementById('dateLive').textContent=
+    now.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+
+    ' · '+now.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('phaseEmoji').textContent=phase.emoji;
+  document.getElementById('phaseName').textContent=phase.name;
+  document.getElementById('illumVal').textContent=Math.round(illum*100)+'%';
+  document.getElementById('illumFill').style.width=(illum*100)+'%';
+  document.getElementById('moonAge').textContent=age.toFixed(1)+' d';
+  document.getElementById('cycleDay').textContent=Math.floor(age)+' / 29';
+  document.getElementById('zodiac').textContent=zodiac;
+  document.getElementById('distance').textContent=dist.toLocaleString()+' km';
+  drawMoon(document.getElementById('moonCanvas'),illum,age);
+
+  let rJD=null,tJD=null,sJD=null;
+  if(uLat!==null){
+    const tz=-now.getTimezoneOffset();
+    const rs=moonRiseSet(now,uLat,uLon);
+    rJD=rs.rise; tJD=rs.transit; sJD=rs.set;
+    const fmt=jd=>jd?jdToTimeStr(jd,tz):'N/A';
+    document.getElementById('riseTime').textContent=fmt(rJD);
+    document.getElementById('transitTime').textContent=fmt(tJD);
+    document.getElementById('setTime').textContent=fmt(sJD);
+    document.getElementById('riseNote').textContent=rJD?'Moon appears above horizon':'No rise today';
+    document.getElementById('setNote').textContent=sJD?'Moon dips below horizon':'No set today';
+    if(tJD) document.getElementById('transitNote').textContent=`Max altitude ~${rs.transitAlt.toFixed(0)}°`;
+  }
+
+  drawArc(document.getElementById('arcCanvas'),rJD,tJD,sJD,JD);
+
+  document.getElementById('nextGrid').innerHTML=next.map(p=>{
+    const lb=p.date.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    const dt=p.daysAway<1?'Today':p.daysAway<2?'Tomorrow':`In ${Math.round(p.daysAway)} days`;
+    return`<div class="next-card"><div class="nc-emoji">${p.emoji}</div><div class="nc-name">${p.name}</div><div class="nc-date">${lb}</div><div class="nc-days">${dt}</div></div>`;
+  }).join('');
+
+  document.getElementById('factCard').innerHTML=FACTS[phase.name]||FACTS['Full Moon'];
+}
+
+update();
+setInterval(update,60000);
+window.addEventListener('resize',()=>{ if(uLat!==null) update(); });
+</script>
+</body>
+</html>
